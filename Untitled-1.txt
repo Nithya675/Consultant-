@@ -1,0 +1,235 @@
+import React, { useState } from "react";
+
+export default function POSApp() {
+  const [menuItems, setMenuItems] = useState([
+    { id: 1, name: "Pizza", price: 12.99 },
+    { id: 2, name: "Burger", price: 8.49 },
+  ]);
+  const [cart, setCart] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [currentOrderId, setCurrentOrderId] = useState(null);
+  const [orderType, setOrderType] = useState("table");
+  const [tableNumber, setTableNumber] = useState("");
+  const [takeoutName, setTakeoutName] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [newItem, setNewItem] = useState({ name: "", price: "" });
+
+  const addToCart = (item) => {
+    const existing = cart.find((i) => i.id === item.id);
+    if (existing) {
+      setCart(
+        cart.map((i) =>
+          i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i
+        )
+      );
+    } else {
+      setCart([...cart, { ...item, quantity: 1 }]);
+    }
+  };
+
+  const getTotal = (items) =>
+    items.reduce((total, item) => total + item.price * item.quantity, 0);
+
+  const placeOrder = () => {
+    if (!cart.length) return;
+    const name = orderType === "table" ? tableNumber : takeoutName;
+    if (!name.trim()) {
+      alert(`Please enter ${orderType === "table" ? "table number" : "name"}`);
+      return;
+    }
+
+    if (currentOrderId !== null) {
+      const updatedOrders = [...orders];
+      const order = updatedOrders.find((o) => o.id === currentOrderId);
+      cart.forEach((item) => {
+        const found = order.items.find((i) => i.id === item.id);
+        if (found) {
+          found.quantity += item.quantity;
+        } else {
+          order.items.push(item);
+        }
+      });
+      order.total = getTotal(order.items);
+      setOrders(updatedOrders);
+      printTicket(name, cart);
+      setCart([]);
+      return;
+    }
+
+    const id = orders.length + 1;
+    const newOrder = {
+      id,
+      type: orderType,
+      name,
+      items: [...cart],
+      total: getTotal(cart),
+      paid: false,
+      paymentMethod: null,
+    };
+    setOrders([...orders, newOrder]);
+    setCurrentOrderId(id);
+    printTicket(name, cart);
+    setCart([]);
+  };
+
+  const completePayment = () => {
+    if (!currentOrderId) return;
+    const updatedOrders = orders.map((o) =>
+      o.id === currentOrderId ? { ...o, paid: true, paymentMethod } : o
+    );
+    const order = updatedOrders.find((o) => o.id === currentOrderId);
+    setOrders(updatedOrders);
+    printReceipt(order);
+    setCurrentOrderId(null);
+    setTableNumber("");
+    setTakeoutName("");
+  };
+
+  const printTicket = (name, items) => {
+    const ticket = items
+      .map((item) => `${item.name} x${item.quantity}`)
+      .join("\n");
+    alert(`KITCHEN TICKET for ${name}\n---------------------\n${ticket}`);
+  };
+
+  const printReceipt = (order) => {
+    const receipt = order.items
+      .map(
+        (item) =>
+          `${item.name} x${item.quantity} - $${(
+            item.price * item.quantity
+          ).toFixed(2)}`
+      )
+      .join("\n");
+    alert(
+      `RECEIPT - Order #${order.id}\n${receipt}\nTotal: $${order.total.toFixed(
+        2
+      )}\nPaid via: ${order.paymentMethod}`
+    );
+  };
+
+  const handleAddMenuItem = () => {
+    const id = menuItems.length + 1;
+    const newMenuItem = {
+      id,
+      name: newItem.name,
+      price: parseFloat(newItem.price),
+    };
+    setMenuItems([...menuItems, newMenuItem]);
+    setNewItem({ name: "", price: "" });
+  };
+
+  return (
+    <div className="p-4 max-w-6xl mx-auto">
+      <h1 className="text-2xl font-bold mb-4">Restaurant POS</h1>
+
+      <div className="grid grid-cols-3 gap-4">
+        <div>
+          <h2 className="text-xl font-semibold mb-2">Menu</h2>
+          {menuItems.map((item) => (
+            <div
+              key={item.id}
+              className="flex justify-between items-center mb-2 border p-2 rounded"
+            >
+              <div>
+                <strong>{item.name}</strong> - ${item.price.toFixed(2)}
+              </div>
+              <button
+                onClick={() => addToCart(item)}
+                className="bg-blue-500 text-white px-2 py-1 rounded"
+              >
+                Add
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div>
+          <h2 className="text-xl font-semibold mb-2">Current Order</h2>
+          <select
+            value={orderType}
+            onChange={(e) => setOrderType(e.target.value)}
+            className="w-full mb-2 border p-2 rounded"
+          >
+            <option value="table">Table</option>
+            <option value="takeout">Takeout</option>
+          </select>
+          {orderType === "table" ? (
+            <input
+              type="text"
+              placeholder="Table Number"
+              value={tableNumber}
+              onChange={(e) => setTableNumber(e.target.value)}
+              className="w-full mb-2 p-2 border rounded"
+            />
+          ) : (
+            <input
+              type="text"
+              placeholder="Customer Name"
+              value={takeoutName}
+              onChange={(e) => setTakeoutName(e.target.value)}
+              className="w-full mb-2 p-2 border rounded"
+            />
+          )}
+
+          {cart.map((item) => (
+            <div key={item.id} className="flex justify-between">
+              <span>{item.name} x{item.quantity}</span>
+              <span>${(item.price * item.quantity).toFixed(2)}</span>
+            </div>
+          ))}
+
+          <button
+            onClick={placeOrder}
+            className="mt-2 bg-green-600 text-white w-full py-2 rounded"
+          >
+            {currentOrderId ? "Add to Existing Order" : "Place Order"}
+          </button>
+        </div>
+
+        <div>
+          <h2 className="text-xl font-semibold mb-2">Payment</h2>
+          <select
+            value={paymentMethod}
+            onChange={(e) => setPaymentMethod(e.target.value)}
+            className="w-full mb-2 p-2 border rounded"
+          >
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Apple Pay">Apple Pay</option>
+          </select>
+          <button
+            onClick={completePayment}
+            className="w-full bg-black text-white py-2 rounded"
+          >
+            Complete Payment
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-10">
+        <h2 className="text-xl font-semibold mb-2">Admin - Add Menu Item</h2>
+        <input
+          type="text"
+          placeholder="Item Name"
+          value={newItem.name}
+          onChange={(e) => setNewItem({ ...newItem, name: e.target.value })}
+          className="mb-2 p-2 border w-full"
+        />
+        <input
+          type="number"
+          placeholder="Price"
+          value={newItem.price}
+          onChange={(e) => setNewItem({ ...newItem, price: e.target.value })}
+          className="mb-2 p-2 border w-full"
+        />
+        <button
+          onClick={handleAddMenuItem}
+          className="bg-purple-600 text-white w-full py-2 rounded"
+        >
+          Add Item
+        </button>
+      </div>
+    </div>
+  );
+}
